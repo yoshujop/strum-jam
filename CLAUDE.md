@@ -156,6 +156,21 @@ Every instrument can record takes; drums (and MIDI keys/bass) record the game's 
   `FRAME=wide` for the old band distance).
 - Test models: `/opt/sj-bpy/bin/python test/fixtures/mk_fixtures.py` -> `test/fixtures/models/*.glb` (not shipped).
 
+## The Show: first playable of the 3D game (2026-11)
+- Menu: "Play (new)" (`#btn-show`, bound in 70-ui.js) -> `ShowPlay.open()`. The old game is untouched; the show is its own
+  `<section id="scr-show">` (built in JS) with the one WebGL canvas, and every old screen is hidden while it is up (`UI.screen = 'show'`).
+- `src/76-showplay.js` (`ShowPlay`: song picker over the stage's attract loop, difficulty, tap / mic, timing offset `Settings.showLag`,
+  the run through `ShowHost.start`, keys / touch, pause (audio context suspend + the host's loop stopped), results, retry / next),
+  `src/75-showhud.js` (`ShowHud`: the strum lane canvas, chord card with `miniDiagram`, hype + levels, score / combo, Encore button,
+  graded words at the strike ring, LOCKED stamp, command words, count-in, the results sheet; all its CSS is in the file),
+  `src/74-showstage.js` (`ShowStage`: the club "The Wobble Room" built from primitives in two draws, Riff via `Cast`, mannequin
+  stand-ins for drums / bass / keys, the crowd + penlights (instanced), camera shots per section / Encore, shake + hit-stop,
+  lights and VFX from Show events). File headers list the APIs.
+- Mic mode needs the note model kept awake: `UI.loop` passes `ShowPlay.wantEar()` to `Mic.analyze` (else no chord ever locks).
+- `node test/sliceshot.js <outdir> [tap,mic]` (`SIZES=1280x665,390x844`, `SONG=`, `DIFF=`, `TIER=`): a bot plays a whole song in tap
+  mode at laptop and phone size (frames: menu, picker, count-in, mid-song, the Kickstand on a combo, the Encore, results); `mic` plays the
+  synthetic guitar from test/hear into the mic chain (timing from Hear's onsets, chord locks). Minutes: software GL.
+
 ## Hearing (mic recognition, 2026-11)
 - `src/42-hearcore.js` (`HearCore`: onset detector, resampler, tuning estimate, sample-exact ring; plain maths, no DOM, also runs
   under Node and is pasted into the worklet and the model worker), `src/43-capture.js` (`Capture`: AudioWorklet from an inline

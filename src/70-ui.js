@@ -993,6 +993,7 @@ const UI = {
     $('btn-res-song').onclick = () => { this.show('song'); this.renderSong(); };
     $('btn-res-home').onclick = () => this.show('play');
     $('btn-play').onclick = () => this.modeBurst($('btn-play'), 'play', () => this.show('play').then(() => $('search-input').focus()));
+    if ($('btn-show')) $('btn-show').onclick = () => { if (typeof ShowPlay !== 'undefined') ShowPlay.open(); };   // the new 3D game (76-showplay.js)
     $('btn-play-home').onclick = () => this.show('title');
     $('btn-online-home').onclick = () => { Online.stopPlayback(); this.show('title'); };
     $('btn-battle-home').onclick = () => { Battle.st = null; this.show('title'); };
@@ -1074,7 +1075,7 @@ const UI = {
       Fx.frame();
       if (this.screen === 'title') this.titleFrame();
       if (this.screen === 'game') { const f = $('hype-fill'), w = Math.round((G.hype || 0) * 100) + '%'; if (f.style.width !== w) f.style.width = w; }
-      Mic.analyze((this.screen === 'game' && G.running && !G.paused && !G.tapMode) || this.openModal === 'm-mic');
+      Mic.analyze((this.screen === 'game' && G.running && !G.paused && !G.tapMode) || this.openModal === 'm-mic' || (this.screen === 'show' && typeof ShowPlay !== 'undefined' && ShowPlay.wantEar()));
       const now = AudioEngine.ctx ? AudioEngine.ctx.currentTime : performance.now() / 1000;
       if (this.screen === 'game') { G.frame(now); Stage.draw(G, now); }
       else if (this.screen === 'title') { TitleArt.draw(performance.now() / 1000); ModeIcons.draw(performance.now() / 1000); }
