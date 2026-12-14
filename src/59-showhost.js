@@ -4,7 +4,7 @@
    A host-side adapter for the new front end. It is NOT wired into the old UI (60-game.js keeps running the old game)
    and nothing here runs at load. Show knows nothing about audio or the DOM; this file is the only place that does.
 
-     ShowHost.start(songOrChart, { inst, difficulty, mode, fail, autoEncore, onEvent, shapes, countIn })  -> track | null
+     ShowHost.start(songOrChart, { inst, difficulty, mode, fail, autoEncore, onEvent, shapes, countIn, rules })  -> track | null
          compiles the song, builds the Show track, starts Groove (the band + the clock), hooks the mic
      ShowHost.tap(dir, lane, t)    a key / touch / pad hit ('D' | 'U', drums: lane); t = when it happened on the audio
                                    clock if the host knows (an input event's timestamp), else now
@@ -46,7 +46,7 @@ const ShowHost = {
     if (!track.targets.length) return null;
     const mode = opts.mode || (typeof Mic !== 'undefined' && Mic.on ? 'mic' : 'tap');
     this.chart = chart; this.track = track; this.opts = opts; this.spans = [];
-    this.run = Show.start(track, { mode, fail: opts.fail, autoEncore: opts.autoEncore, on: e => this.handle(e) });
+    this.run = Show.start(track, Object.assign({ mode, fail: opts.fail, autoEncore: opts.autoEncore, on: e => this.handle(e) }, opts.rules));      // rules: Show.start's arc / greatMs / forgive / encoreEvent
     Groove.level = 0;
     Groove.start({ mode: 'song', bpm: track.bpm, sub: chart.sub, swing, pattern, click: (typeof Settings !== 'undefined' && Settings.click) || pattern.none,
       countIn: opts.countIn != null ? opts.countIn : (chart.beats <= 2 ? chart.beats * 2 : chart.beats), firstBar: 0, endBar: chart.totalBars,

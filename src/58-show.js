@@ -42,6 +42,14 @@
         verify      chord confirmation on (default: mic + guitar/piano/bass)
         fail        'never' (default: play to the end, medal decides) | 'boo' (crowd meter can end the run)
         on          optional function(event) called for every event as it happens (else read run.drain())
+        arc         true: the hype follows the song. Level 1 / 2 / 3 open at 6 / 22 / 42 % of the song and the top level
+                    only in the last section (60-80 %); PERFECT builds the hype, GREAT and GOOD hold it, OK lets it sag
+        greatMs     cap on the GREAT window in ms (default: 68% of the target's window)
+        forgive     true (tap-like input): taps before the first target are free, one stray tap costs a little hype but
+                    not the combo; two strays within a beat are mashing and pay in full
+        encoreEvent true: ONE Encore per song. The meter fills late; when it is full the Encore is offered on a phrase
+                    line ('encoreReady' {until}: two bars to fire it), then it expires ('encoreExpire') and must be
+                    earned again
       Feed it:
         run.tick(beatNow)                              every frame; advances misses, sections, commands, the finish
         run.onset(beat, { dir, lane, src, vel, ok })   one strum / hit / key, at the beat it HAPPENED (the core subtracts
@@ -379,15 +387,21 @@ const Show = (() => {
     }
     let maxWinB = 0;
     for (let i = 0; i < N; i++) { win[i] = clamp(0.45 * gap[i] * msPerBeat, 60, P.max); if (0.45 * gap[i] * msPerBeat < 60) win[i] = Math.max(25, 0.48 * gap[i] * msPerBeat); maxWinB = Math.max(maxWinB, win[i] / msPerBeat); }
-    const gradeOf = (i, adMs) => { const W = win[i], p = clamp(0.42 * W, Math.min(P.floor, W * 0.6), P.perf); return adMs <= p ? 'perfect' : adMs <= 0.68 * W ? 'great' : adMs <= 0.86 * W ? 'good' : adMs <= W ? 'ok' : null; };
+    const gradeOf = (i, adMs) => { const W = win[i], p = clamp(0.42 * W, Math.min(P.floor, W * 0.6), P.perf), gr = opts.greatMs ? Math.min(0.68 * W, Math.max(opts.greatMs, p + 12)) : 0.68 * W; return adMs <= p ? 'perfect' : adMs <= gr ? 'great' : adMs <= 0.86 * W ? 'good' : adMs <= W ? 'ok' : null; };
 
     const st = T.targets.map(() => ({ done: false, hit: false, g: 0, lf: 1, m: 1, enc: 0, d: 0, grade: null, n: 0, okN: 0, broken: 0 }));
     const ss = T.spans.map(() => ({ v: null, open: false }));
     const dtT = N ? T.durationSec / N : 1;                                         // seconds of song per judged action
-    const gHype = dtT / clamp(0.45 * T.durationSec, 14, 40), gEnc = dtT / clamp(0.3 * T.durationSec, 12, 25), gDanger = dtT / 9;
+    const arc = !!opts.arc, forgive = !!opts.forgive, encEv = !!opts.encoreEvent;
+    const gHype = arc ? dtT / clamp(0.55 * T.durationSec, 16, 60) : dtT / clamp(0.45 * T.durationSec, 14, 40), gEnc = encEv ? dtT / clamp(0.42 * T.durationSec, 14, 50) : dtT / clamp(0.3 * T.durationSec, 12, 25), gDanger = dtT / 9;
+    const songLen = Math.max(1, T.endBeat - T.startBeat), lastSec = T.sections[T.sections.length - 1];
+    const CAP_AT = [0.06, 0.22, 0.42, clamp(T.sections.length > 1 && lastSec ? (lastSec.startBeat - T.startBeat) / songLen : 0.7, 0.6, 0.8)];
+    const capLevel = () => { const p = (R.beat - T.startBeat) / songLen; let c = 0; while (c < 4 && p >= CAP_AT[c]) c++; return c; };
+    let firstBeat = Infinity; for (let i = 0; i < N; i++) if (T.targets[i].kind !== 'rest') { firstBeat = T.targets[i].beat; break; }
     const encLen = Math.max(2 * T.beatsPerBar, 8, Math.ceil(6000 / msPerBeat / T.beatsPerBar) * T.beatsPerBar);
     const R = { track: T, mode, verify, beat: -Infinity, done: false, failed: false, result: null };
     let i0 = 0, A = 0, F = 0, E = 0, combo = 0, maxCombo = 0, mult = 1, maxMult = 1, hype = 0, hypeMax = 0, level = 0, levelMax = 0, danger = 0, enc = 0, encReady = false, encUntil = -Infinity, encores = 0;
+    let encFull = false, encOfferUntil = Infinity;
     let started = false, secPos = -1, cmdPos = 0, callPos = 0, spanPos = 0, spanOpenPos = 0, lockUntil = -Infinity, autoOff = 0, finisher = null, lastLevelBeat = null, failBeat = null;
     const counts = { perfect: 0, great: 0, good: 0, ok: 0, sloppy: 0, miss: 0 }, levelBeats = [0, 0, 0, 0, 0], chords = {};
     let ghosts = 0, extras = 0, locks = 0, buzzes = 0, wrongs = 0, hitsN = 0;
@@ -411,20 +425,21 @@ const Show = (() => {
       while (L > 0 && hype < LEVEL_AT[L - 1] - 0.05) L--;
       if (L !== level) { const up = L > level; level = L; levelMax = Math.max(levelMax, L); emit(up ? 'levelUp' : 'levelDown', { level: L, name: LEVELS[L] }); }
     }
-    function addHype(d){ if (d < 0 && R.beat < encUntil) return; hype = clamp(hype + d, 0, 1); hypeMax = Math.max(hypeMax, hype); setLevel(); }
+    function addHype(d){ if (d < 0 && R.beat < encUntil) return; let top = 1; if (arc) { const c = capLevel(); if (c < 4) top = Math.max(hype, LEVEL_AT[c] - 0.004); } hype = clamp(hype + d, 0, top); hypeMax = Math.max(hypeMax, hype); setLevel(); }
     function addDanger(d){
       danger = clamp(danger + d, 0, 1);
       if (opts.fail === 'boo' && danger >= 1 && !R.done) { R.failed = true; failBeat = R.beat; emit('fail', {}); finish(); }
     }
     function addEnc(d){
       if (T.noEncore || R.beat < encUntil) return;
+      if (encEv) { if (encores || encReady) return; enc = clamp(enc + d, 0, 1); encFull = enc >= 1; return; }
       enc = clamp(enc + d, 0, 1);
       if (enc >= 1 && !encReady) { encReady = true; emit('encoreReady', {}); }
     }
     function breakCombo(){ if (combo >= 5) emit('comboBreak', { n: combo }); combo = 0; if (mult !== 1) { mult = 1; emit('mult', { x: 1 }); } }
     function fireEncore(b){
       if (!encReady || R.done) return false;
-      encReady = false; enc = 0; encores++; encUntil = (b != null ? b : R.beat) + encLen;
+      encReady = false; encFull = false; encOfferUntil = Infinity; enc = 0; encores++; encUntil = (b != null ? b : R.beat) + encLen;
       emit('encoreStart', { until: r6(encUntil) }); return true;
     }
     function sectionAcc(sec){
@@ -450,9 +465,9 @@ const Show = (() => {
       setVal(i, GV[grade] * held, lf);
       if (t.kind !== 'hold' && t.kind !== 'sing') s.done = true;
       counts[grade]++; hitsN++;
-      const k = { perfect: 1.25, great: 1, good: 0.55, ok: 0.15, sloppy: 0 }[grade];
+      const k = (arc ? { perfect: 1.25, great: 0.12, good: 0, ok: -0.25, sloppy: -0.4 } : { perfect: 1.25, great: 1, good: 0.55, ok: 0.15, sloppy: 0 })[grade];
       s.hy = gHype * k * (s.enc ? 1.5 : 1) * (lf === 0.6 ? 0.5 : lf === 0.35 ? 0 : 1);                 // with a chord check pending, half the hype waits for the lock
-      addHype(s.hy); addDanger(-gDanger * 0.8 * k);
+      addHype(s.hy); addDanger(-gDanger * 0.8 * Math.max(arc ? 0.3 : 0, k));
       s.en = gEnc * { perfect: 1.2, great: 1, good: 0.5, ok: 0, sloppy: 0 }[grade];
       if (lf === 0.35) s.en = 0;
       if (lf !== 0.6) addEnc(s.en);                                                 // pending chord: the Encore meter waits for the lock
@@ -516,9 +531,11 @@ const Show = (() => {
       }
       if (!tapLike && !drums) { extras++; emit('extra', {}); return { extra: true }; }   // mic: extra strums are free
       // tap / pads / MIDI / drums: a stray hit
+      if (forgive && b < firstBeat - maxWinB) { emit('ghost', { penalty: false, free: true }); return { ghost: true, penalty: false, free: true }; }   // tapping along before the first note
       ghosts++; lockUntil = b + 110 / msPerBeat;
       ghostBeats.push(b); while (ghostBeats.length && ghostBeats[0] < b - 1) ghostBeats.shift();
-      const penalty = drums || T.difficulty !== 'easy' || ghostBeats.length >= 2;
+      const penalty = forgive ? ghostBeats.length >= 2 : drums || T.difficulty !== 'easy' || ghostBeats.length >= 2;
+      if (forgive && !penalty) addHype(-0.5 * gHype);
       if (penalty) { breakCombo(); addHype(-1.5 * gHype); addDanger(0.5 * gDanger); }
       emit('ghost', { penalty });
       return { ghost: true, penalty };
@@ -580,6 +597,14 @@ const Show = (() => {
         while (spanPos < T.spans.length && (ss[spanPos].v || beat >= T.spans[spanPos].beat + T.spans[spanPos].len + to)) { if (!ss[spanPos].v) R.chordResult(spanPos, { unsure: true }); spanPos++; }
       }
       if (encUntil > -Infinity && beat >= encUntil) { encUntil = -Infinity; emit('encoreEnd', {}); }
+      if (encEv && !R.done) {
+        const B = T.beatsPerBar;
+        if (encReady && beat >= encOfferUntil) { encReady = false; encFull = false; encOfferUntil = Infinity; enc = 0.55; emit('encoreExpire', {}); }
+        else if (encFull && !encReady && !encores && prev > -Infinity && beat >= T.startBeat && Math.floor(beat / B) !== Math.floor(prev / B)) {
+          const bar = Math.floor(beat / B + EPS), s = secPos >= 0 ? T.sections[secPos] : null, left = T.endBeat - beat, p = (beat - T.startBeat) / songLen;
+          if (p >= 0.38 && left >= 2 * B && (!s || (bar - s.startBar) % 4 === 0 || left < 7 * B)) { encReady = true; encOfferUntil = beat + 2 * B; emit('encoreReady', { until: r6(encOfferUntil) }); }
+        }
+      }
       if (opts.autoEncore && encReady && prev > -Infinity && Math.floor(beat / T.beatsPerBar) !== Math.floor(prev / T.beatsPerBar)) fireEncore(beat);
       if (!R.done && beat >= T.endBeat && i0 >= N) finish();
       return R;
@@ -606,7 +631,7 @@ const Show = (() => {
       if (T.micro) R.result.passed = !R.failed && acc >= (T.micro.pass || 0.6);
       emit('finish', { result: R.result });
     }
-    R.state = () => ({ beat: R.beat, score: score(), combo, mult, hype, level, levelName: LEVELS[level], danger, crowd: hype - danger, encore: enc, encoreReady: encReady, encoreActive: R.beat < encUntil,
+    R.state = () => ({ beat: R.beat, score: score(), combo, mult, hype, level, levelName: LEVELS[level], danger, crowd: hype - danger, encore: enc, encoreReady: encReady, encoreActive: R.beat < encUntil, encoreLeft: R.beat < encUntil ? encUntil - R.beat : 0, encoreOffer: encReady && encOfferUntil < Infinity ? encOfferUntil - R.beat : 0, encores, cap: arc ? capLevel() : 4,
       accuracy: T.wsum ? A / T.wsum : 0, section: secPos, done: R.done, offsetMs: Math.round(autoOff) });
     R.drain = () => { const e = q; q = []; return e; };
     R.windowMs = i => win[i];

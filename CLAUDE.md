@@ -175,16 +175,26 @@ Every instrument can record takes; drums (and MIDI keys/bass) record the game's 
 ## The Show: first playable of the 3D game (2026-11)
 - Menu: "Play (new)" (`#btn-show`, bound in 70-ui.js) -> `ShowPlay.open()`. The old game is untouched; the show is its own
   `<section id="scr-show">` (built in JS) with the one WebGL canvas, and every old screen is hidden while it is up (`UI.screen = 'show'`).
-- `src/76-showplay.js` (`ShowPlay`: song picker over the stage's attract loop, difficulty, tap / mic, timing offset `Settings.showLag`,
-  the run through `ShowHost.start`, keys / touch, pause (audio context suspend + the host's loop stopped), results, retry / next),
-  `src/75-showhud.js` (`ShowHud`: the strum lane canvas, chord card with `miniDiagram`, hype + levels, score / combo, Encore button,
-  graded words at the strike ring, LOCKED stamp, command words, count-in, the results sheet; all its CSS is in the file),
-  `src/74-showstage.js` (`ShowStage`: the club "The Wobble Room" built from primitives in two draws, Riff via `Cast`, mannequin
-  stand-ins for drums / bass / keys, the crowd + penlights (instanced), camera shots per section / Encore, shake + hit-stop,
-  lights and VFX from Show events). File headers list the APIs.
+- `src/76-showplay.js` (`ShowPlay`: song picker (list, Easy / Normal / Hard, Tap / Guitar, one big button; ⚙ = the settings sheet with
+  picture quality and the timing offset `Settings.showLag`), the run through `ShowHost.start`, keys / touch stamped with the input
+  event's time, pause, the staged results, best scores in localStorage `strumjam.showbest`),
+  `src/75-showhud.js` (`ShowHud`: the strum lane canvas (opaque band, approach ring, the hit arrow stays where it was struck + a tick
+  on the scale under the ring; only PERFECT and MISS are words), banners under the top bar for level-ups / commands (only the count-in
+  and FINISH! use the middle), the Encore offer (a lane-wide button for two bars), no chord diagram in tap mode, one compact card +
+  the fingering on the chord ticket in mic mode, the first-run practice arrows on the count-in, the results sheet; CSS in the file),
+  `src/74-showstage.js` (`ShowStage`: the club "The Wobble Room", Riff via `Cast` (weight shift per bar, heel dip, nod, toe tap, strum
+  accent, the Kickstand, a slump on a miss streak), mannequin stand-ins with a neon visor each, crowd + penlights (instanced), camera
+  shots: close by default, a cut every 4 / 8 bars, wide only for the count-in, pushes on level-ups / Kickstand / Encore;
+  `setFrame(top, bottom, left, right)` moves the optical centre into the part of the screen the HUD or a sheet leaves free;
+  `ShowStage.bad` 0..1 drains the colour, lowers the penlights and stops the band). File headers list the APIs.
+- Rules the slice turns on in `Show.start` (opt-in, off by default so the core's tests are unchanged; `ShowPlay.RULES`): `arc` (hype
+  levels open with song progress, the top one only in the last section; PERFECT builds, GREAT holds), `greatMs` (90 tap / 115 mic),
+  `forgive` (taps before the first note are free, one stray tap keeps the combo), `encoreEvent` (one Encore per song, offered late
+  on a phrase line for two bars, `encoreExpire`).
 - Mic mode needs the note model kept awake: `UI.loop` passes `ShowPlay.wantEar()` to `Mic.analyze` (else no chord ever locks).
-- `node test/sliceshot.js <outdir> [tap,mic]` (`SIZES=1280x665,390x844`, `SONG=`, `DIFF=`, `TIER=`): a bot plays a whole song in tap
-  mode at laptop and phone size (frames: menu, picker, count-in, mid-song, the Kickstand on a combo, the Encore, results); `mic` plays the
+- `node test/sliceshot.js <outdir> [tap,fail,picker,mic]` (`SIZES=1280x665,390x844`, `SONG=`, `DIFF=`, `TIER=`): a bot plays a whole song in tap
+  mode at laptop and phone size (frames: menu, picker, count-in, mid-song, the Kickstand on a combo, the Encore offer, the Encore, results);
+  `fail` stops playing after four bars (the slump, the TRY AGAIN sheet), `picker` is the picker at 844x390; `mic` plays the
   synthetic guitar from test/hear into the mic chain (timing from Hear's onsets, chord locks). Minutes: software GL.
 
 ## Hearing (mic recognition, 2026-11)
