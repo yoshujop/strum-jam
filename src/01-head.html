@@ -751,6 +751,8 @@ b.p0,b.p1,b.p2,b.p3{background:none;color:var(--sun)}
 @keyframes bgdrift{to{background-position:720px 560px,0 0}}
 #scr-title .beam{opacity:.28}
 /* ---------- mode buttons: hover and click effects ---------- */
+.newshow{margin-top:10px;gap:10px;justify-self:start;align-self:flex-start;width:max-content;max-width:100%;background:var(--coral);color:var(--paper);transform:rotate(-1.5deg)}.newshow b{font-family:var(--display);font-weight:400;font-size:20px}.newshow span{font-size:12.5px;font-weight:700;opacity:.92}
+@media (max-width:700px){.hero-txt{position:relative}.newshow{position:absolute;right:0;top:4px;margin:0;flex-direction:column;gap:0;padding:8px 12px;transform:rotate(4deg);z-index:2}.newshow b{font-size:18px}.newshow span{font-size:11px}}
 .mcard{isolation:isolate}
 .mcard.pressed{transform:translateY(5px);box-shadow:0 2px 0 var(--ink);transition:transform .08s,box-shadow .08s}
 .mcard::after{content:'';position:absolute;inset:-20% auto -20% -60%;width:40%;z-index:0;background:linear-gradient(100deg,transparent,rgba(255,255,255,.28),transparent);transform:skewX(-18deg);pointer-events:none;opacity:0}
@@ -920,6 +922,7 @@ b.p0,b.p1,b.p2,b.p3{background:none;color:var(--sun)}
       <div class="hero-txt">
         <h1 class="logo" id="logo" aria-label="Strum Jam"><span class="w1" aria-hidden="true"><span class="lt">S</span><span class="lt">t</span><span class="lt">r</span><span class="lt">u</span><span class="lt">m</span></span><br><span class="w2 l2" aria-hidden="true"><span class="lt">J</span><span class="lt">a</span><span class="lt">m</span></span></h1>
         <p class="tagbox"><span>Grab an instrument and play <b>any of your favorite songs!</b></span></p>
+        <button class="btn btn-go newshow" id="btn-show" type="button"><b>▶ Play (new)</b><span>the 3D show, early preview</span></button>
       </div>
       <div class="title-art"><canvas id="title-canvas" aria-hidden="true"></canvas></div>
     </header>
